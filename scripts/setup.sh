@@ -43,3 +43,32 @@ if [ -n "${TS_AUTHKEY:-}" ]; then
 fi
 
 echo "SSH ready on port 2222. Connect AntiGem to the Tailscale IP above."
+
+# --- AntiGem bridge persistence (append to scripts/setup.sh) ---
+# Idempotent: does nothing (and no network) when bridge + tmux already exist.
+# Only runs the heavy install after a codespace rebuild/delete, when
+# ~/.antigem/agy_ide_bridge is gone. agy itself is NOT installed here:
+# AntiGem docs say to install agents from the app's Settings buttons,
+# which also sign them in and set them up for the bridge.
+
+if ! command -v tmux >/dev/null 2>&1; then
+  sudo apt-get update && sudo apt-get install -y tmux git curl
+fi
+
+if [ ! -x "$HOME/.antigem/agy_ide_bridge" ]; then
+  if ! command -v go >/dev/null 2>&1 && [ ! -x /usr/local/go/bin/go ]; then
+    curl -fsSL https://go.dev/dl/go1.26.12.linux-amd64.tar.gz -o /tmp/go.tgz
+    sudo tar -C /usr/local -xzf /tmp/go.tgz
+  fi
+  export PATH="/usr/local/go/bin:$PATH"
+  rm -rf /tmp/antigem-src
+  git clone --depth 1 https://github.com/antigem/antigem /tmp/antigem-src
+  # Pin to the version the current bridge was built from (v2.0.9-standalone).
+  # Update this when the AntiGem app updates, so bridge and app match.
+  git -C /tmp/antigem-src fetch --depth 1 origin a2d1a86 || true
+  git -C /tmp/antigem-src checkout a2d1a86 || true
+  cp /tmp/antigem-src/version.json /tmp/antigem-src/agy_ide_bridge/pkg/buildinfo/version.json
+  mkdir -p "$HOME/.antigem"
+  (cd /tmp/antigem-src/agy_ide_bridge && CGO_ENABLED=0 go build -o "$HOME/.antigem/agy_ide_bridge" .)
+  chmod +x "$HOME/.antigem/agy_ide_bridge"
+fi
