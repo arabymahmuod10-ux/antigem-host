@@ -5,6 +5,7 @@
     "ghcr.io/devcontainers/features/common-utils:2": {}
   },
   "postCreateCommand": "bash scripts/setup.sh",
+  "postStartCommand": "bash scripts/setup.sh",
   "customizations": {
     "codespaces": {
       "openFiles": ["README.md"]
